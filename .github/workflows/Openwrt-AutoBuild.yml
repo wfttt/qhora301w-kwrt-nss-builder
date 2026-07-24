@@ -205,6 +205,10 @@ jobs:
           fi
         done < <(find "devices/${{matrix.target}}/patches" -maxdepth 1 -type f -name '*.revert.patch' -print0 | sort -z)
         while IFS= read -r -d '' patch_file; do
+          if [ "$(basename "$patch_file")" = "LINUX_VERSION.patch" ]; then
+            echo "::notice file=$patch_file::Keeping the NSS branch kernel version"
+            continue
+          fi
           if patch -d './' --dry-run --silent -p1 -F 1 -i "$patch_file"; then
             patch -d './' --no-backup-if-mismatch -p1 -F 1 -i "$patch_file"
           else
@@ -227,7 +231,7 @@ jobs:
       uses: stupidloud/cachewrtbuild@main
       with:
         ccache: 'false'
-        mixkey: ${{ matrix.target }}
+        mixkey: ${{ matrix.target }}-nss-v2
         clean: ${{ contains(github.event.action, 'nocache') }}
         prefix: ${{ github.workspace }}/openwrt
 
