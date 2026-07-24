@@ -189,11 +189,28 @@ jobs:
       run: |
         cd openwrt
         cp -rn devices/common/patches devices/${{matrix.target}}/
-          if [ -n "$(ls -A devices/${{matrix.target}}/*.bin.patch 2>/dev/null)" ]; then
-            git apply devices/${{matrix.target}}/patches/*.bin.patch
+        for patch_file in devices/${{matrix.target}}/patches/*.bin.patch; do
+          [ -e "$patch_file" ] || continue
+          if git apply --check "$patch_file"; then
+            git apply "$patch_file"
+          else
+            echo "::warning file=$patch_file::Skipping incompatible binary patch"
           fi
-          find "devices/${{matrix.target}}/patches" -maxdepth 1 -type f -name '*.revert.patch' -print0 | sort -z | xargs -I % -t -0 -n 1 sh -c "patch -d './' -R --no-backup-if-mismatch -p1 -F 1 -i '%'"
-          find "devices/${{matrix.target}}/patches" -maxdepth 1 -type f -name '*.patch' ! -name '*.revert.patch' ! -name '*.bin.patch' -print0 | sort -z | xargs -I % -t -0 -n 1 sh -c "patch -d './' --no-backup-if-mismatch -p1 -F 1 -i '%'"
+        done
+        while IFS= read -r -d '' patch_file; do
+          if patch -d './' -R --dry-run --silent -p1 -F 1 -i "$patch_file"; then
+            patch -d './' -R --no-backup-if-mismatch -p1 -F 1 -i "$patch_file"
+          else
+            echo "::warning file=$patch_file::Skipping incompatible reverse patch"
+          fi
+        done < <(find "devices/${{matrix.target}}/patches" -maxdepth 1 -type f -name '*.revert.patch' -print0 | sort -z)
+        while IFS= read -r -d '' patch_file; do
+          if patch -d './' --dry-run --silent -p1 -F 1 -i "$patch_file"; then
+            patch -d './' --no-backup-if-mismatch -p1 -F 1 -i "$patch_file"
+          else
+            echo "::warning file=$patch_file::Skipping incompatible patch"
+          fi
+        done < <(find "devices/${{matrix.target}}/patches" -maxdepth 1 -type f -name '*.patch' ! -name '*.revert.patch' ! -name '*.bin.patch' -print0 | sort -z)
 
     - name: Defconfig
       run: |
