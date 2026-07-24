@@ -231,7 +231,7 @@ jobs:
       uses: stupidloud/cachewrtbuild@main
       with:
         ccache: 'false'
-        mixkey: ${{ matrix.target }}-nss-v3
+        mixkey: ${{ matrix.target }}-nss-release-20260713
         clean: ${{ contains(github.event.action, 'nocache') }}
         prefix: ${{ github.workspace }}/openwrt
 
