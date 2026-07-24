@@ -34,8 +34,15 @@ wget -N https://github.com/immortalwrt/immortalwrt/raw/refs/heads/openwrt-25.12/
 wget -N  https://github.com/coolsnowwolf/lede/raw/refs/heads/master/package/system/fstools/patches/0200-ntfs3-with-utf8.patch -P package/system/fstools/patches/
 wget -N https://github.com/immortalwrt/immortalwrt/raw/refs/heads/openwrt-25.12/config/Config-kernel.in -P config/
 
-rm -rf package/libs/openssl package/network/services/ppp
-git_clone_path openwrt-25.12 https://github.com/immortalwrt/immortalwrt package/libs/openssl package/network/services/ppp
+rm -rf package/libs/openssl
+git_clone_path openwrt-25.12 https://github.com/immortalwrt/immortalwrt package/libs/openssl
+
+# Qualcomm NSS carries a matched PPP implementation and kernel patch stack.
+# Replacing either with generic Kwrt/LEDE files breaks ECM patch application.
+if [[ "$TARGET" != "qualcommax_ipq807x" ]]; then
+	rm -rf package/network/services/ppp
+	git_clone_path openwrt-25.12 https://github.com/immortalwrt/immortalwrt package/network/services/ppp
+fi
 
 echo "$(date +"%s")" >version.date
 sed -i '/$(curdir)\/compile:/c\$(curdir)/compile: package/opkg/host/compile' package/Makefile
@@ -59,10 +66,11 @@ wget -N https://raw.githubusercontent.com/openwrt/packages/master/lang/golang/go
 
 sed -i "/+= targz/d" include/image.mk
 
-git_clone_path master https://github.com/coolsnowwolf/lede mv target/linux/generic/hack-6.12
-
-rm -rf target/linux/generic/hack-6.12/767-net-phy-realtek-add-led*
-wget -N https://raw.githubusercontent.com/coolsnowwolf/lede/master/target/linux/generic/pending-6.12/613-netfilter_optional_tcp_window_check.patch -P target/linux/generic/pending-6.12/
+if [[ "$TARGET" != "qualcommax_ipq807x" ]]; then
+	git_clone_path master https://github.com/coolsnowwolf/lede mv target/linux/generic/hack-6.12
+	rm -rf target/linux/generic/hack-6.12/767-net-phy-realtek-add-led*
+	wget -N https://raw.githubusercontent.com/coolsnowwolf/lede/master/target/linux/generic/pending-6.12/613-netfilter_optional_tcp_window_check.patch -P target/linux/generic/pending-6.12/
+fi
 
 # find target/linux/x86 -name "config*" -exec bash -c 'cat kernel.conf >> "{}"' \;
 sed -i 's/max_requests 3/max_requests 20/g' package/network/services/uhttpd/files/uhttpd.config
